@@ -1,0 +1,55 @@
+# A mid-size e-commerce checkout path, used as the worked example in the README.
+#
+#   python -m samplingsim --config examples/ecommerce.toml
+#   python -m samplingsim --config examples/ecommerce.toml --format detail
+#
+# Every field is optional; anything omitted falls back to the built-in default.
+# Command line flags override this file.
+
+[profile]
+requests_per_sec = 4200        # checkout requests at business-hours average
+spans_per_trace = 34           # web -> api -> cart -> pricing -> payment -> ledger
+span_size_bytes = 560          # OTLP protobuf, ~15 attributes per span
+error_rate = 0.012             # 1.2% of checkouts contain an error span
+slow_trace_rate = 0.01         # threshold set at the p99, by definition 1%
+rare_event_one_in = 25000000   # the payment double-charge we cannot reproduce
+rare_event_is_error = true     # it does surface as an error span
+retention_days = 21            # what the payments team asked for
+num_services = 9
+peak_to_avg_ratio = 5.5        # Black Friday against a quiet Tuesday
+compression_ratio = 8.0        # zstd on batched OTLP
+decision_wait_seconds = 12.0   # long enough for the slow ledger writes
+memory_overhead_factor = 2.0
+collector_instances = 6
+bill_ingest_pre_sampling = false
+
+# Prices are estimates. Replace them with yours before quoting anyone.
+[cost]
+name = "tempo-on-s3-estimate"
+per_gb_ingest = 0.0
+per_gb_stored_month = 0.023
+per_million_spans = 0.0
+fixed_monthly = 400.0
+
+[[strategies]]
+kind = "none"
+
+[[strategies]]
+kind = "head_probabilistic"
+params = { rate = 0.05 }
+
+[[strategies]]
+kind = "head_rate_limit"
+params = { limit_per_service_per_sec = 10.0 }
+
+[[strategies]]
+kind = "adaptive"
+params = { target_traces_per_sec = 100.0 }
+
+[[strategies]]
+kind = "tail_errors"
+params = { baseline_rate = 0.01 }
+
+[[strategies]]
+kind = "tail_composite"
+params = { baseline_rate = 0.01 }

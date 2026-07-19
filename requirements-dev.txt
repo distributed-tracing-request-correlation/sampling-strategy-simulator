@@ -1,0 +1,3 @@
+# The tool itself uses only the Python standard library (3.11+ for tomllib).
+# These are needed to run the test suite.
+pytest>=8.0

@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sampling strategy simulator</title>
+    <meta
+      name="description"
+      content="Model distributed-tracing sampling strategies against a traffic profile: trace volume, storage, cost, collector memory and rare-event capture probability."
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232a78d6'/%3E%3Cpath d='M3 11h2v2H3zM7 7h2v6H7zM11 3h2v10h-2z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="viz-root">
+    <a class="skip-link" href="#results">Skip to results</a>
+
+    <header class="page-header">
+      <h1>Sampling strategy simulator</h1>
+      <p class="lede">
+        Describe your traffic, then compare what each sampling strategy costs you — in bytes,
+        dollars, collector memory, and the errors you never see. Everything is computed in your
+        browser; nothing is uploaded.
+      </p>
+    </header>
+
+    <p id="validation" class="validation" role="alert" hidden></p>
+
+    <section class="headline-section" aria-label="Key figures">
+      <div id="headline" class="tiles"></div>
+    </section>
+
+    <div class="layout">
+      <form class="controls" id="controls" aria-label="Traffic profile">
+        <fieldset>
+          <legend>Traffic</legend>
+
+          <div class="control">
+            <label for="rps">Requests per second</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="rps-range"
+                data-pair="rps"
+                min="0"
+                max="50000"
+                step="10"
+                aria-label="Requests per second slider"
+              />
+              <input type="number" id="rps" data-pair="rps-range" min="0" step="10" />
+            </div>
+            <p class="hint">Root requests entering the system. One request is one trace.</p>
+          </div>
+
+          <div class="control">
+            <label for="peak-ratio">Peak / average ratio</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="peak-ratio-range"
+                data-pair="peak-ratio"
+                min="1"
+                max="20"
+                step="0.1"
+                aria-label="Peak to average ratio slider"
+              />
+              <input type="number" id="peak-ratio" data-pair="peak-ratio-range" min="0.1" step="0.1" />
+            </div>
+            <p class="hint">Buffers and rate limiters must survive the peak, not the mean.</p>
+          </div>
+
+          <div class="control">
+            <label for="error-rate">Error rate (%)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="error-rate-range"
+                data-pair="error-rate"
+                min="0"
+                max="50"
+                step="0.1"
+                aria-label="Error rate slider"
+              />
+              <input type="number" id="error-rate" data-pair="error-rate-range" min="0" max="100" step="0.1" />
+            </div>
+            <p class="hint">Share of traces containing at least one error span.</p>
+          </div>
+
+          <div class="control">
+            <label for="slow-rate">Slow-trace rate (%)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="slow-rate-range"
+                data-pair="slow-rate"
+                min="0"
+                max="50"
+                step="0.1"
+                aria-label="Slow trace rate slider"
+              />
+              <input type="number" id="slow-rate" data-pair="slow-rate-range" min="0" max="100" step="0.1" />
+            </div>
+            <p class="hint">
+              Share of traces over the latency-policy threshold. A p99 threshold means 1%.
+            </p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Trace shape</legend>
+
+          <div class="control">
+            <label for="spans-per-trace">Spans per trace</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="spans-per-trace-range"
+                data-pair="spans-per-trace"
+                min="1"
+                max="300"
+                step="1"
+                aria-label="Spans per trace slider"
+              />
+              <input type="number" id="spans-per-trace" data-pair="spans-per-trace-range" min="0" step="1" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="span-size">Span size (bytes)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="span-size-range"
+                data-pair="span-size"
+                min="100"
+                max="4000"
+                step="10"
+                aria-label="Span size slider"
+              />
+              <input type="number" id="span-size" data-pair="span-size-range" min="0" step="10" />
+            </div>
+            <p class="hint">Uncompressed OTLP protobuf. ~500 B is typical.</p>
+          </div>
+
+          <div class="control">
+            <label for="services">Services per trace</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="services-range"
+                data-pair="services"
+                min="1"
+                max="120"
+                step="1"
+                aria-label="Services per trace slider"
+              />
+              <input type="number" id="services" data-pair="services-range" min="1" step="1" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="rare-one-in">Rare event: 1 in N requests</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="rare-one-in-range"
+                data-pair="rare-one-in"
+                min="100"
+                max="20000000"
+                step="100"
+                aria-label="Rare event rate slider"
+              />
+              <input type="number" id="rare-one-in" data-pair="rare-one-in-range" min="1" step="100" />
+            </div>
+            <p class="hint">The bug you cannot reproduce. How often does it actually happen?</p>
+          </div>
+
+          <div class="control checkbox">
+            <input type="checkbox" id="rare-is-error" />
+            <label for="rare-is-error">The rare event produces an error span</label>
+            <p class="hint">
+              If it does not, an errors-only tail policy will never catch it on purpose.
+            </p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Pipeline &amp; retention</legend>
+
+          <div class="control">
+            <label for="retention">Retention (days)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="retention-range"
+                data-pair="retention"
+                min="1"
+                max="365"
+                step="1"
+                aria-label="Retention days slider"
+              />
+              <input type="number" id="retention" data-pair="retention-range" min="0" step="1" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="compression">Compression ratio (N:1)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="compression-range"
+                data-pair="compression"
+                min="1"
+                max="30"
+                step="0.5"
+                aria-label="Compression ratio slider"
+              />
+              <input type="number" id="compression" data-pair="compression-range" min="1" step="0.5" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="decision-wait">Tail decision_wait (seconds)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="decision-wait-range"
+                data-pair="decision-wait"
+                min="1"
+                max="120"
+                step="1"
+                aria-label="Decision wait slider"
+              />
+              <input type="number" id="decision-wait" data-pair="decision-wait-range" min="0" step="1" />
+            </div>
+            <p class="hint">How long the tail sampler holds a trace waiting for stragglers.</p>
+          </div>
+
+          <div class="control">
+            <label for="memory-overhead">Memory overhead factor</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="memory-overhead-range"
+                data-pair="memory-overhead"
+                min="1"
+                max="6"
+                step="0.1"
+                aria-label="Memory overhead factor slider"
+              />
+              <input type="number" id="memory-overhead" data-pair="memory-overhead-range" min="0.1" step="0.1" />
+            </div>
+            <p class="hint">In-memory bytes per buffered span divided by its wire size.</p>
+          </div>
+
+          <div class="control">
+            <label for="collectors">Collector instances</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="collectors-range"
+                data-pair="collectors"
+                min="1"
+                max="60"
+                step="1"
+                aria-label="Collector instances slider"
+              />
+              <input type="number" id="collectors" data-pair="collectors-range" min="1" step="1" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Strategy tuning</legend>
+
+          <div class="control">
+            <label for="head-rate">Head sampling rate (%)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="head-rate-range"
+                data-pair="head-rate"
+                min="0"
+                max="100"
+                step="0.1"
+                aria-label="Head sampling rate slider"
+              />
+              <input type="number" id="head-rate" data-pair="head-rate-range" min="0" max="100" step="0.1" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="rate-limit">Rate limit (traces/s per service)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="rate-limit-range"
+                data-pair="rate-limit"
+                min="0"
+                max="500"
+                step="1"
+                aria-label="Rate limit slider"
+              />
+              <input type="number" id="rate-limit" data-pair="rate-limit-range" min="0" step="1" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="adaptive-target">Adaptive budget (traces/s)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="adaptive-target-range"
+                data-pair="adaptive-target"
+                min="0"
+                max="2000"
+                step="1"
+                aria-label="Adaptive budget slider"
+              />
+              <input type="number" id="adaptive-target" data-pair="adaptive-target-range" min="0" step="1" />
+            </div>
+          </div>
+
+          <div class="control">
+            <label for="baseline">Tail baseline rate (%)</label>
+            <div class="control-inputs">
+              <input
+                type="range"
+                id="baseline-range"
+                data-pair="baseline"
+                min="0"
+                max="100"
+                step="0.1"
+                aria-label="Tail baseline rate slider"
+              />
+              <input type="number" id="baseline" data-pair="baseline-range" min="0" max="100" step="0.1" />
+            </div>
+            <p class="hint">Probabilistic floor applied to traces no tail policy matched.</p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Cost model</legend>
+
+          <div class="control">
+            <label for="cost-preset">Preset</label>
+            <select id="cost-preset"></select>
+            <p class="hint" id="cost-note"></p>
+          </div>
+
+          <div class="control checkbox">
+            <input type="checkbox" id="bill-pre-sampling" />
+            <label for="bill-pre-sampling">Billed on bytes received before tail sampling</label>
+            <p class="hint">True when your vendor runs the tail sampler on their side.</p>
+          </div>
+
+          <p class="caveat">
+            These prices are configurable estimates, not vendor quotes. Replace them with your
+            own contract before anyone budgets against the output.
+          </p>
+        </fieldset>
+
+        <div class="actions">
+          <button type="button" id="reset">Reset to defaults</button>
+          <button type="button" id="share">Copy shareable link</button>
+        </div>
+      </form>
+
+      <main class="results" id="results">
+        <section aria-labelledby="comparison-heading">
+          <div class="section-head">
+            <h2 id="comparison-heading">Strategy comparison</h2>
+            <div class="section-tools">
+              <label for="sort-by">Sort by</label>
+              <select id="sort-by">
+                <option value="cost">Monthly cost</option>
+                <option value="traces">Traces retained</option>
+                <option value="spans">Spans retained</option>
+                <option value="storage">Storage</option>
+                <option value="errors-dropped">Errors dropped</option>
+                <option value="rare-24h">Rare-event capture (24 h)</option>
+                <option value="none">Strategy order</option>
+              </select>
+              <button type="button" id="export-csv">Export CSV</button>
+              <button type="button" id="export-md">Export Markdown</button>
+              <button type="button" id="copy-md">Copy Markdown</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="results-table">
+              <caption class="visually-hidden">
+                Retained volume, bandwidth, storage, estimated cost, dropped errors and
+                rare-event capture probability for each sampling strategy.
+              </caption>
+              <thead id="results-head"></thead>
+              <tbody id="results-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="charts-heading">
+          <h2 id="charts-heading">Charts</h2>
+          <p class="section-lede">
+            All four sweep the head sampling rate from 0.01% to 100% while holding the rest of
+            the profile fixed, except the storage breakdown, which shows the strategies above.
+          </p>
+
+          <figure class="chart">
+            <figcaption>Retained span throughput against head sampling rate</figcaption>
+            <div class="chart-host" id="chart-volume"></div>
+          </figure>
+
+          <figure class="chart">
+            <figcaption>Estimated monthly cost against head sampling rate</figcaption>
+            <div class="chart-host" id="chart-cost"></div>
+          </figure>
+
+          <figure class="chart">
+            <figcaption>
+              Probability of capturing the rare event at least once, by observation window
+            </figcaption>
+            <div class="chart-host" id="chart-capture"></div>
+          </figure>
+
+          <figure class="chart">
+            <figcaption>Stored bytes over the retention window, split by trace class</figcaption>
+            <div class="chart-host" id="chart-storage"></div>
+          </figure>
+        </section>
+
+        <section aria-labelledby="cards-heading">
+          <h2 id="cards-heading">Strategies in detail</h2>
+          <div class="cards" id="cards"></div>
+        </section>
+
+        <section aria-labelledby="assumptions-heading" class="assumptions">
+          <h2 id="assumptions-heading">Assumptions this model makes</h2>
+          <ul>
+            <li>One root request produces exactly one trace of the given mean span count.</li>
+            <li>
+              Head sampling is parent-based and consistent unless the strategy says otherwise,
+              so kept traces are whole.
+            </li>
+            <li>
+              Tail sampling sees every span: the app-to-collector link carries the full volume
+              regardless of how much is ultimately kept.
+            </li>
+            <li>
+              Error and latency policies are treated as independent when OR-ed. Real errors
+              correlate with latency, so the true union is slightly smaller.
+            </li>
+            <li>
+              The rare event is modelled as an independent Bernoulli trial per request; bursty
+              or correlated events will behave differently.
+            </li>
+            <li>
+              GB means 10<sup>9</sup> bytes, and a month is 30.4375 days.
+            </li>
+          </ul>
+          <p>
+            Further reading:
+            <a
+              href="https://www.distributed-tracing.com/distributed-tracing-fundamentals-architecture/choosing-between-head-based-and-tail-based-sampling/"
+              rel="noopener"
+              >Choosing between head-based and tail-based sampling</a
+            >,
+            <a
+              href="https://www.distributed-tracing.com/distributed-tracing-fundamentals-architecture/trace-storage-backend-comparison-jaeger-vs-tempo/"
+              rel="noopener"
+              >Trace storage backend comparison: Jaeger vs Tempo</a
+            >.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <footer class="page-footer">
+      <p>
+        The same engine runs as a Python CLI in this repository. Both are pinned to a shared
+        fixture so they cannot disagree.
+      </p>
+    </footer>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
