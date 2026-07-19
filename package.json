@@ -9,7 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test \"tests/js/**/*.test.mjs\"",
+    "test": "node --test tests/js/*.test.mjs",
     "serve": "node --version && python3 -m http.server 8000 --directory web"
   }
 }

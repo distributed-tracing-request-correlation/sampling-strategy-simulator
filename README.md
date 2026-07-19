@@ -94,7 +94,7 @@ disconnected.
 ```bash
 python3 -m pip install -r requirements-dev.txt
 python3 -m pytest -q
-node --test "tests/js/**/*.test.mjs"
+node --test tests/js/*.test.mjs
 ```
 
 Node 20+ is needed for the JavaScript suite. There are no npm dependencies.
@@ -655,7 +655,7 @@ The practical rule when changing the maths: edit `samplingsim/engine.py`, mirror
 
 ```bash
 python3 -m pytest -q                     # 69 tests
-node --test "tests/js/**/*.test.mjs"     # 17 tests
+node --test tests/js/*.test.mjs     # 17 tests
 ```
 
 The Python suite covers:

@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Run node --test
-        run: node --test "tests/js/**/*.test.mjs"
+        run: node --test tests/js/*.test.mjs
 
   fixture-is-current:
     name: Shared fixture is current
